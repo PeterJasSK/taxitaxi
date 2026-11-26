@@ -1,0 +1,192 @@
+// Single tuning config: every gameplay number lives here (metres, seconds, radians).
+// Values are starting points, tuned during the F1 playtest and in F3.
+
+export interface Dimensions {
+  width: number;
+  depth: number;
+  height: number;
+}
+
+export interface VehicleDimensions {
+  length: number;
+  width: number;
+  height: number;
+}
+
+export interface QualityTier {
+  dprMax: number;
+  antialias: boolean;
+  shadows: boolean;
+}
+
+export interface GameConfig {
+  sim: { stepHz: number; maxFrameTime: number };
+  rules: {
+    startTime: number;
+    maxTime: number;
+    bonusStart: number;
+    bonusDecay: number;
+    bonusMin: number;
+    penaltyCivilian: number;
+    penaltyParked: number;
+    penaltyPolice: number;
+    hitCooldown: number;
+  };
+  rides: {
+    triggerRadius: number;
+    triggerMaxSpeed: number;
+    minPickupDistance: number;
+    minRideDistance: number;
+    boardingDuration: number;
+    alightingDuration: number;
+  };
+  taxi: VehicleDimensions & {
+    wheelbase: number;
+    maxSpeed: number;
+    maxReverseSpeed: number;
+    accel: number;
+    brakeDecel: number;
+    coastDecel: number;
+    maxSteerAngle: number;
+    steerSpeed: number;
+    highSpeedSteerFactor: number;
+    stopThreshold: number;
+    collisionBounce: number;
+    contactMargin: number;
+  };
+  vehicles: {
+    civilian: VehicleDimensions & { cruiseSpeed: number };
+    police: VehicleDimensions & { cruiseSpeed: number };
+    parked: VehicleDimensions;
+    aiAccel: number;
+    aiBrakeDecel: number;
+    aiComfortDecel: number;
+    followDistance: number;
+    sensorRange: number;
+    sensorHalfWidth: number;
+    blockedGhostTimeout: number;
+    ghostDuration: number;
+  };
+  obstacles: { lamp: Dimensions; signalPole: Dimensions; planter: Dimensions };
+  passenger: Dimensions;
+  trafficLights: { green: number; amber: number; allRed: number };
+  camera: {
+    height: number;
+    distance: number;
+    lookAhead: number;
+    fov: number;
+    yawSmoothing: number;
+    positionSmoothing: number;
+    menuShot: { centerX: number; centerZ: number; radius: number; height: number; orbitSpeed: number };
+  };
+  fade: { opacity: number; speed: number };
+  feedback: {
+    flashHz: number;
+    popupDuration: number;
+    sparkCount: number;
+    policeSparkCount: number;
+    sparkSize: number;
+    sparkDuration: number;
+    sparkMinImpactSpeed: number;
+    hitOverlayDuration: number;
+    policeOverlayDuration: number;
+    bigImpactSpeed: number;
+    shakeAmplitude: number;
+    shakeDuration: number;
+    policeShakeAmplitude: number;
+    policeShakeDuration: number;
+  };
+  render: { desktop: QualityTier; mobile: QualityTier };
+  storage: { bestScoreKey: string };
+}
+
+export const gameConfig: GameConfig = {
+  sim: { stepHz: 60, maxFrameTime: 0.25 },
+  rules: {
+    startTime: 30,
+    maxTime: 30,
+    bonusStart: 16,
+    bonusDecay: 0.9,
+    bonusMin: 8,
+    penaltyCivilian: 5,
+    penaltyParked: 5,
+    penaltyPolice: 10,
+    hitCooldown: 10,
+  },
+  rides: {
+    triggerRadius: 5,
+    triggerMaxSpeed: 5,
+    minPickupDistance: 60,
+    minRideDistance: 80,
+    boardingDuration: 0.6,
+    alightingDuration: 0.8,
+  },
+  taxi: {
+    length: 4.5,
+    width: 1.9,
+    height: 1.5,
+    wheelbase: 2.7,
+    maxSpeed: 16,
+    maxReverseSpeed: 5,
+    accel: 6,
+    brakeDecel: 14,
+    coastDecel: 2.5,
+    maxSteerAngle: 0.6,
+    steerSpeed: 3,
+    highSpeedSteerFactor: 0.5,
+    stopThreshold: 0.3,
+    collisionBounce: 0.3,
+    contactMargin: 0.1,
+  },
+  vehicles: {
+    civilian: { length: 4.4, width: 1.8, height: 1.5, cruiseSpeed: 9 },
+    police: { length: 4.8, width: 1.9, height: 1.6, cruiseSpeed: 11 },
+    parked: { length: 4.4, width: 1.8, height: 1.5 },
+    aiAccel: 3,
+    aiBrakeDecel: 8,
+    aiComfortDecel: 4,
+    followDistance: 3,
+    sensorRange: 30,
+    sensorHalfWidth: 1.6,
+    blockedGhostTimeout: 4,
+    ghostDuration: 2,
+  },
+  obstacles: {
+    lamp: { width: 0.3, depth: 0.3, height: 5 },
+    signalPole: { width: 0.3, depth: 0.3, height: 4.5 },
+    planter: { width: 4, depth: 4, height: 0.8 },
+  },
+  passenger: { width: 0.5, depth: 0.5, height: 1.8 },
+  trafficLights: { green: 8, amber: 2, allRed: 1 },
+  camera: {
+    height: 22,
+    distance: 10,
+    lookAhead: 4,
+    fov: 50,
+    yawSmoothing: 4,
+    positionSmoothing: 8,
+    menuShot: { centerX: 0, centerZ: 0, radius: 110, height: 70, orbitSpeed: 0.05 },
+  },
+  fade: { opacity: 0.3, speed: 6 },
+  feedback: {
+    flashHz: 8,
+    popupDuration: 1.0,
+    sparkCount: 40,
+    policeSparkCount: 90,
+    sparkSize: 18,
+    sparkDuration: 0.6,
+    sparkMinImpactSpeed: 3,
+    hitOverlayDuration: 0.3,
+    policeOverlayDuration: 0.9,
+    bigImpactSpeed: 7,
+    shakeAmplitude: 0.35,
+    shakeDuration: 0.3,
+    policeShakeAmplitude: 0.9,
+    policeShakeDuration: 0.6,
+  },
+  render: {
+    desktop: { dprMax: 2, antialias: true, shadows: true },
+    mobile: { dprMax: 1.5, antialias: false, shadows: false },
+  },
+  storage: { bestScoreKey: 'taxitaxi.bestScore' },
+};

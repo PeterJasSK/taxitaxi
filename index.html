@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="data:," />
+    <title>TaxiTaxi</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-host"></div>
+      <div id="touch-zone"></div>
+      <div id="hit-overlay"></div>
+      <div id="popup-layer"></div>
+
+      <div id="hud" class="hidden">
+        <div id="hud-stats">
+          <div id="hud-time">Time: 30.0</div>
+          <div id="hud-score">Score: 0</div>
+          <div id="hud-passenger" class="hidden">PASSENGER ON BOARD</div>
+        </div>
+        <div id="compass" class="pickup"><div id="compass-arrow"></div></div>
+        <button id="pause-button" type="button" aria-label="Pause">II</button>
+      </div>
+
+      <div id="menu-start" class="screen">
+        <h1>TaxiTaxi</h1>
+        <button id="start-button" type="button">Start</button>
+      </div>
+
+      <div id="menu-pause" class="screen hidden">
+        <h2>PAUSED</h2>
+        <button id="resume-button" type="button">Resume</button>
+        <button id="pause-restart-button" type="button">Restart</button>
+      </div>
+
+      <div id="menu-gameover" class="screen hidden">
+        <h2 class="gameover-title">GAME OVER</h2>
+        <p id="gameover-score">Score: 0</p>
+        <p id="gameover-best">Best: 0</p>
+        <button id="restart-button" type="button">Restart</button>
+      </div>
+
+      <div id="rotate-overlay" class="hidden">
+        <div class="rotate-icon"></div>
+        <p>Rotate your device</p>
+        <p class="rotate-sub">TaxiTaxi is played in landscape</p>
+      </div>
+
+      <pre id="debug-panel" class="hidden"></pre>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
