@@ -66,6 +66,19 @@ export class DebugDraw {
     }
     this.group.add(this.lines(spotLines, '#ffffff'));
 
+    // Coffee spots (trigger radius as a square) and passage outlines.
+    const coffeeLines: number[] = [];
+    const cr = cfg.coffee.triggerRadius;
+    for (const c of level.coffeeSpots) pushObb(coffeeLines, { x: c.x, z: c.z, heading: 0, halfLength: cr, halfWidth: cr }, 0.35);
+    this.group.add(this.lines(coffeeLines, '#c47a3a'));
+    const passageLines: number[] = [];
+    for (const p of level.passages) {
+      const halfLength = p.axis === 'z' ? p.length / 2 : p.width / 2;
+      const halfWidth = p.axis === 'z' ? p.width / 2 : p.length / 2;
+      pushObb(passageLines, { x: p.x, z: p.z, heading: 0, halfLength, halfWidth }, 0.4);
+    }
+    this.group.add(this.lines(passageLines, '#ff5fd2'));
+
     const highlight = (color: string): Mesh => {
       const m = new Mesh(new BoxGeometry(r * 2, 0.1, r * 2), new MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false }));
       this.group.add(m);

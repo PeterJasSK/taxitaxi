@@ -9,7 +9,8 @@ import { signUv } from './signAtlas';
 // forward). Parts are split by material so the render layer can tint paint per car, light
 // brake / reverse lamps, flash the police bar and spin / steer the wheels.
 
-export type BodyType = 'sedan' | 'hatch' | 'suv';
+/** 'van' is only used where the level asks for it (passage delivery vans), never seeded. */
+export type BodyType = 'sedan' | 'hatch' | 'suv' | 'van';
 export type VehicleModelKind = 'taxi' | 'civilian' | 'police';
 
 export interface VehicleParts {
@@ -28,6 +29,35 @@ export interface VehicleParts {
 }
 
 const BODY_TYPES: BodyType[] = ['sedan', 'hatch', 'suv'];
+
+/**
+ * Open taxi layout (local metres; +x = driver side, +z = forward), shared with the rider rig.
+ * Hip points are where seated riders' hips go; the grip is where a flung-out passenger hangs on.
+ */
+export const TAXI_COCKPIT = {
+  seatTop: 0.9,
+  driverHip: { x: 0.4, y: 0.88, z: 0.05 },
+  /** Passenger seats: front passenger seat, then the back bench left / middle / right. */
+  seats: [
+    { x: -0.4, y: 0.88, z: 0.05 },
+    { x: 0.45, y: 0.88, z: -0.9 },
+    { x: 0, y: 0.88, z: -0.9 },
+    { x: -0.45, y: 0.88, z: -0.9 },
+  ],
+  /** Riders on the bench can slide this far either side of the centre. */
+  benchHalf: 0.72,
+  /** Fraction of the half length behind the centre where the roll bar stands. */
+  rollBarZ: 0.62,
+  rollBarTop: 1.5,
+  steering: { x: 0.4, y: 1.12, z: 0.62 },
+};
+const WINDSHIELD_RUN = 0.32;
+const WINDSHIELD_RISE = 0.42;
+/** Delivery vans stand taller than their hitbox (parts above the hitbox are allowed). */
+export const VAN_HEIGHT = 2.2;
+/** Cargo box of a van: from this height up to the roof, from the rear to `VAN_CAB` × half length. */
+const VAN_SILL = 1.0;
+const VAN_CAB = 0.15;
 
 export function bodyTypeFor(id: string): BodyType {
   return BODY_TYPES[seedFor(id) % BODY_TYPES.length]!;
@@ -64,6 +94,13 @@ function shapeFor(type: BodyType, a: number, h: number): Shape {
         roof: { z0: -a + 0.16, z1: a * 0.29 },
         floor: 0.36,
       };
+    case 'van':
+      return {
+        lower: [[a, 0.36], [a, 0.85], [a - 0.2, 1.0], [a * 0.55, VAN_SILL + 0.05], [-a, VAN_SILL + 0.05], [-a, 0.36]],
+        cabin: [[a * 0.55, VAN_SILL + 0.05], [a * 0.3, h - 0.1], [a * VAN_CAB, h - 0.1], [a * VAN_CAB, VAN_SILL + 0.05]],
+        roof: { z0: -a + 0.05, z1: a * 0.3 },
+        floor: 0.36,
+      };
   }
 }
 
@@ -93,14 +130,24 @@ export function buildVehicle(kind: VehicleModelKind, type: BodyType, dims: Vehic
   const shape = shapeFor(type, a, h);
   const white = rgb('#ffffff');
 
+  // The taxi is a cabriolet: no roof, just a windshield, an open cockpit and a roll bar.
+  const open = kind === 'taxi';
   const paint = new MeshBuilder();
   paint.extrudeX(shape.lower, hw, white);
-  paint.box(0, h - 0.07, (shape.roof.z0 + shape.roof.z1) / 2, w - 0.3, 0.07, shape.roof.z1 - shape.roof.z0, white);
-  const pillarZ = (shape.roof.z0 + shape.roof.z1) / 2 - 0.05;
-  for (const s of [1, -1]) paint.box(s * (hw - 0.17), shape.cabin[0]![1], pillarZ, 0.07, h - shape.cabin[0]![1] - 0.06, 0.14, white);
+  if (type === 'van') paint.box(0, VAN_SILL, (-a + a * VAN_CAB) / 2, w, h - VAN_SILL, a * (1 + VAN_CAB), white);
+  if (!open) {
+    paint.box(0, h - 0.07, (shape.roof.z0 + shape.roof.z1) / 2, w - 0.3, 0.07, shape.roof.z1 - shape.roof.z0, white);
+    const pillarZ = (shape.roof.z0 + shape.roof.z1) / 2 - 0.05;
+    for (const s of [1, -1]) paint.box(s * (hw - 0.17), shape.cabin[0]![1], pillarZ, 0.07, h - shape.cabin[0]![1] - 0.06, 0.14, white);
+  }
 
   const glass = new MeshBuilder();
-  glass.extrudeX(shape.cabin, hw - 0.14, rgb(VEHICLE.glass));
+  if (open) {
+    const [z0, y0] = shape.cabin[0]!;
+    glass.extrudeX([[z0, y0], [z0 - WINDSHIELD_RUN, y0 + WINDSHIELD_RISE], [z0 - WINDSHIELD_RUN - 0.05, y0 + WINDSHIELD_RISE], [z0 - 0.05, y0]], hw - 0.14, rgb(VEHICLE.glass));
+  } else {
+    glass.extrudeX(shape.cabin, hw - 0.14, rgb(VEHICLE.glass));
+  }
 
   const detail = new MeshBuilder();
   const trim = rgb(VEHICLE.trim);
@@ -135,13 +182,17 @@ export function buildVehicle(kind: VehicleModelKind, type: BodyType, dims: Vehic
   let barBlue: MeshBuilder | null = null;
   const roofMid = (shape.roof.z0 + shape.roof.z1) / 2;
   if (kind === 'taxi') {
-    detail.box(0, h, roofMid, 0.8, 0.26, 0.34, rgb(VEHICLE.roofSign));
+    cockpit(detail, a, hw, shape, high);
+    // TAXI sign on the roll bar.
+    const barTop = TAXI_COCKPIT.rollBarTop;
+    const barZ = -a * TAXI_COCKPIT.rollBarZ;
+    detail.box(0, barTop, barZ, 0.8, 0.26, 0.34, rgb(VEHICLE.roofSign));
     for (const facing of [0, Math.PI]) {
-      detail.pushAt(0, 0, roofMid, facing);
-      detail.panel(0, h + 0.13, 0.172, 0.72, 0.2, white, signUv('TAXI'));
+      detail.pushAt(0, 0, barZ, facing);
+      detail.panel(0, barTop + 0.13, 0.172, 0.72, 0.2, white, signUv('TAXI'));
       detail.pop();
     }
-    roofLabel(detail, h + 0.262, roofMid, 0.72, 0.28, 'TAXI');
+    roofLabel(detail, barTop + 0.262, barZ, 0.72, 0.28, 'TAXI');
     // Checker band along both sides.
     const squares = high ? Math.floor((a * 1.3) / 0.2) : 0;
     for (const s of [1, -1] as const) {
@@ -191,4 +242,41 @@ export function buildVehicle(kind: VehicleModelKind, type: BodyType, dims: Vehic
   ];
 
   return { paint, detail, glass, tail, reverse, wheel, wheelPositions, barRed, barBlue };
+}
+
+/** Open cockpit of the cabriolet taxi: dark tub, door rails, seats, steering wheel, roll bar. */
+function cockpit(b: MeshBuilder, a: number, hw: number, shape: Shape, high: boolean): void {
+  const c = TAXI_COCKPIT;
+  const front = shape.cabin[0]![0] - 0.08;
+  const back = -a * c.rollBarZ - 0.12;
+  const inner = hw - 0.12;
+  const tubY = 0.89;
+  b.box(0, tubY, (front + back) / 2, inner * 2, 0.02, front - back, rgb(VEHICLE.interior));
+  for (const s of [1, -1]) b.box(s * (hw - 0.06), tubY, (front + back) / 2, 0.12, 0.07, front - back, rgb(VEHICLE.trim));
+  b.box(0, tubY, back - 0.06, inner * 2, 0.07, 0.12, rgb(VEHICLE.trim));
+
+  const seat = rgb(VEHICLE.seat);
+  const seatDark = rgb(VEHICLE.seatDark);
+  // Front buckets (driver + empty passenger seat) and the rear bench.
+  for (const x of [c.driverHip.x, -c.driverHip.x]) {
+    b.box(x, tubY, c.driverHip.z - 0.05, 0.5, 0.1, 0.5, seat);
+    b.box(x, tubY, c.driverHip.z - 0.3, 0.5, 0.55, 0.1, seatDark);
+    if (high) b.box(x, tubY + 0.55, c.driverHip.z - 0.3, 0.26, 0.14, 0.09, seatDark);
+  }
+  const benchZ = c.seats[1]!.z;
+  b.box(0, tubY, benchZ - 0.02, inner * 2 - 0.1, 0.1, 0.5, seat);
+  b.box(0, tubY, benchZ - 0.28, inner * 2 - 0.1, 0.5, 0.1, seatDark);
+
+  // Steering wheel on a short column.
+  const sw = c.steering;
+  b.push(new Matrix4().makeRotationX(-1.1).setPosition(sw.x, sw.y, sw.z));
+  b.cylinder(0, -0.015, 0, 0.19, 0.19, 0.03, high ? 12 : 8, rgb(VEHICLE.steering));
+  b.pop();
+  b.box(sw.x, tubY, sw.z + 0.1, 0.06, sw.y - tubY - 0.05, 0.06, rgb(VEHICLE.steering));
+
+  // Roll bar: two posts and a cross bar the TAXI sign sits on.
+  const barZ = -a * c.rollBarZ;
+  const bar = rgb(VEHICLE.rollBar);
+  for (const s of [1, -1]) b.box(s * (hw - 0.16), tubY, barZ, 0.08, c.rollBarTop - tubY, 0.08, bar);
+  b.box(0, c.rollBarTop - 0.08, barZ, hw * 2 - 0.24, 0.08, 0.08, bar);
 }

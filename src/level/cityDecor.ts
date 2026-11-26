@@ -20,8 +20,10 @@ import type {
   CityDecor,
   FlatStrip,
   LevelDefinition,
+  Passage,
   PlanterKind,
   Polygon2,
+  TunnelDecor,
   Vec2,
 } from './types';
 
@@ -266,10 +268,42 @@ function cornerPartners(level: LevelDefinition): Map<Building, Building> {
   return root;
 }
 
+/** Unit vector across a passage (perpendicular to travel). */
+const acrossOf = (p: Passage): Vec2 => (p.axis === 'z' ? { x: 1, z: 0 } : { x: 0, z: 1 });
+const alongOf = (p: Passage): Vec2 => (p.axis === 'z' ? { x: 0, z: 1 } : { x: 1, z: 0 });
+
+/** The buildings either side of a passage near its middle (the cross alley may run through the centre). */
+function passageNeighbours(p: Passage, level: LevelDefinition): [Building, Building] | null {
+  const a = acrossOf(p);
+  const f = alongOf(p);
+  const reach = p.width / 2 + 1;
+  for (const offset of [0, 3, -3, 5, -5]) {
+    const probe = (side: number): Building | undefined => {
+      const q = { x: p.x + f.x * offset + a.x * side * reach, z: p.z + f.z * offset + a.z * side * reach };
+      return level.buildings.find((b) => insideBuilding(q, b));
+    };
+    const left = probe(-1);
+    const right = probe(1);
+    if (left && right) return [left, right];
+  }
+  return null;
+}
+
+/** The two buildings beside a covered passage share one style + seed with its bridge. */
+function tunnelPartners(level: LevelDefinition, partners: Map<Building, Building>): void {
+  for (const p of level.passages.filter((ps) => ps.covered)) {
+    const pair = passageNeighbours(p, level);
+    if (!pair) continue;
+    const lead = partners.get(pair[0]) ?? pair[0];
+    partners.set(pair[1], lead);
+  }
+}
+
 function buildBuildingDecor(level: LevelDefinition): Record<string, BuildingDecor> {
   const v = gameConfig.visuals;
   const out: Record<string, BuildingDecor> = {};
   const partners = cornerPartners(level);
+  tunnelPartners(level, partners);
   for (const b of level.buildings) {
     const lead = partners.get(b) ?? b;
     const seed = seedFor(lead.id);
@@ -326,12 +360,63 @@ function buildPlanters(level: LevelDefinition): Record<string, PlanterKind> {
   return out;
 }
 
+// --- Passages ---------------------------------------------------------------------
+
+/** Bridge volume over the middle of each covered passage, styled like the buildings either side. */
+function buildTunnels(level: LevelDefinition, buildingDecor: Record<string, BuildingDecor>): TunnelDecor[] {
+  const v = gameConfig.visuals;
+  const tunnels: TunnelDecor[] = [];
+  for (const p of level.passages.filter((ps) => ps.covered)) {
+    const pair = passageNeighbours(p, level);
+    if (!pair) continue;
+    // Top at the lower neighbour, but always tall enough for at least one storey above the opening.
+    const top = Math.max(v.tunnelClearance + v.storeyHeight + 0.6, Math.min(pair[0].height, pair[1].height));
+    const lead = buildingDecor[pair[0].id]!;
+    const def: Building = {
+      id: `T-${p.id}`,
+      x: p.x,
+      z: p.z,
+      width: p.axis === 'z' ? p.width : v.tunnelLength,
+      depth: p.axis === 'z' ? v.tunnelLength : p.width,
+      height: top,
+      heading: 0,
+      color: pair[0].color,
+    };
+    tunnels.push({
+      passageId: p.id,
+      def,
+      yMin: v.tunnelClearance,
+      decor: {
+        style: lead.style,
+        streetSides: p.axis === 'z' ? ['+z', '-z'] : ['+x', '-x'],
+        storeys: Math.max(1, Math.floor((top - v.tunnelClearance - 0.4) / v.storeyHeight)),
+        seed: lead.seed,
+      },
+    });
+  }
+  return tunnels;
+}
+
+function buildPassageFloors(level: LevelDefinition): FlatStrip[] {
+  return level.passages.map((p) => ({
+    x: p.x,
+    z: p.z,
+    width: p.axis === 'z' ? p.width : p.length,
+    depth: p.axis === 'z' ? p.length : p.width,
+    heading: 0,
+  }));
+}
+
+const buildingDecor = buildBuildingDecor(cityLevel);
+
 export const cityDecor: CityDecor = {
   sidewalks: buildSidewalks(),
   crosswalks: buildCrosswalks(cityLevel),
   ...buildStreetLines(),
-  buildings: buildBuildingDecor(cityLevel),
+  buildings: buildingDecor,
   trafficHeads: buildTrafficHeads(cityLevel),
   lamps: buildLamps(cityLevel),
   planters: buildPlanters(cityLevel),
+  tunnels: buildTunnels(cityLevel, buildingDecor),
+  passageFloors: buildPassageFloors(cityLevel),
 };

@@ -27,6 +27,25 @@ const SMOKE_POOL = 12;
 const SMOKE_DURATION = 0.9;
 const SMOKE_PUFFS = 3;
 
+const COFFEE_SPARKS = 24;
+
+function setRgb(out: Float32Array, o: number, r: number, g: number, b: number): void {
+  out[o] = r;
+  out[o + 1] = g;
+  out[o + 2] = b;
+}
+const sparkColor = (_n: number, out: Float32Array, o: number): void => setRgb(out, o, 1, 0.72 + Math.random() * 0.22, 0.22 + Math.random() * 0.3);
+const policeColor = (n: number, out: Float32Array, o: number): void => {
+  const pick = n % 3;
+  if (pick === 0) setRgb(out, o, 1, 0.15, 0.15);
+  else if (pick === 1) setRgb(out, o, 0.2, 0.4, 1);
+  else setRgb(out, o, 1, 1, 1);
+};
+const coffeeColor = (n: number, out: Float32Array, o: number): void => {
+  if (n % 2 === 0) setRgb(out, o, 1, 0.78, 0.35);
+  else setRgb(out, o, 1, 0.95, 0.85);
+};
+
 function radialTexture(stops: Array<[number, string]>): Texture {
   const size = 64;
   const canvas = document.createElement('canvas');
@@ -54,6 +73,8 @@ class SparkPool {
   private readonly points: Points;
   private readonly lines: LineSegments;
   private next = 0;
+  /** True while any spark was alive last update (buffers need one more upload to clear). */
+  private dirty = false;
 
   constructor(scene: Scene, private readonly size: number, pointSize: number, texture: Texture) {
     this.pos = new Float32Array(size * 3);
@@ -95,21 +116,28 @@ class SparkPool {
     }
   }
 
-  spawn(x: number, z: number, count: number, speedScale: number, color: (i: number) => [number, number, number]): void {
+  /** `color(n, out, offset)` writes spark n's rgb into out[offset..offset + 2]. */
+  spawn(x: number, z: number, count: number, speedScale: number, color: (n: number, out: Float32Array, offset: number) => void): void {
     for (let n = 0; n < count; n++) {
       const i = this.next;
       this.next = (this.next + 1) % this.size;
       const ang = Math.random() * Math.PI * 2;
       const horizontal = (3 + Math.random() * 6) * speedScale;
-      this.pos.set([x, SPARK_HEIGHT, z], i * 3);
-      this.vel.set([Math.cos(ang) * horizontal, (2 + Math.random() * 5) * speedScale, Math.sin(ang) * horizontal], i * 3);
-      this.rgb.set(color(n), i * 3);
+      const p = i * 3;
+      this.pos[p] = x;
+      this.pos[p + 1] = SPARK_HEIGHT;
+      this.pos[p + 2] = z;
+      this.vel[p] = Math.cos(ang) * horizontal;
+      this.vel[p + 1] = (2 + Math.random() * 5) * speedScale;
+      this.vel[p + 2] = Math.sin(ang) * horizontal;
+      color(n, this.rgb, p);
       this.age[i] = 0;
     }
   }
 
   update(dt: number, duration: number): void {
     const { pos, vel, col, linePos, lineCol, rgb, age } = this;
+    let alive = false;
     for (let i = 0; i < this.size; i++) {
       const p = i * 3;
       const c = i * 4;
@@ -118,6 +146,7 @@ class SparkPool {
         lineCol[i * 8 + 3] = lineCol[i * 8 + 7] = 0;
         continue;
       }
+      alive = true;
       age[i] = age[i]! + dt;
       vel[p + 1] = vel[p + 1]! - GRAVITY * dt;
       pos[p] = pos[p]! + vel[p]! * dt;
@@ -125,14 +154,34 @@ class SparkPool {
       pos[p + 2] = pos[p + 2]! + vel[p + 2]! * dt;
       // Full brightness for the first half, then fade out.
       const alpha = Math.max(0, Math.min(1, 2 * (1 - age[i]! / duration)));
-      col.set([rgb[p]!, rgb[p + 1]!, rgb[p + 2]!, alpha], c);
-      linePos.set([pos[p]!, pos[p + 1]!, pos[p + 2]!, pos[p]! - vel[p]! * STREAK_TIME, pos[p + 1]! - vel[p + 1]! * STREAK_TIME, pos[p + 2]! - vel[p + 2]! * STREAK_TIME], i * 6);
-      lineCol.set([rgb[p]!, rgb[p + 1]!, rgb[p + 2]!, alpha, rgb[p]!, rgb[p + 1]! * 0.6, rgb[p + 2]! * 0.3, 0], i * 8);
+      col[c] = rgb[p]!;
+      col[c + 1] = rgb[p + 1]!;
+      col[c + 2] = rgb[p + 2]!;
+      col[c + 3] = alpha;
+      const l = i * 6;
+      linePos[l] = pos[p]!;
+      linePos[l + 1] = pos[p + 1]!;
+      linePos[l + 2] = pos[p + 2]!;
+      linePos[l + 3] = pos[p]! - vel[p]! * STREAK_TIME;
+      linePos[l + 4] = pos[p + 1]! - vel[p + 1]! * STREAK_TIME;
+      linePos[l + 5] = pos[p + 2]! - vel[p + 2]! * STREAK_TIME;
+      const lc = i * 8;
+      lineCol[lc] = rgb[p]!;
+      lineCol[lc + 1] = rgb[p + 1]!;
+      lineCol[lc + 2] = rgb[p + 2]!;
+      lineCol[lc + 3] = alpha;
+      lineCol[lc + 4] = rgb[p]!;
+      lineCol[lc + 5] = rgb[p + 1]! * 0.6;
+      lineCol[lc + 6] = rgb[p + 2]! * 0.3;
+      lineCol[lc + 7] = 0;
     }
-    for (const o of [this.points, this.lines]) {
-      o.geometry.getAttribute('position').needsUpdate = true;
-      o.geometry.getAttribute('color').needsUpdate = true;
-    }
+    // Upload only while sparks live (plus one frame to clear the last ones).
+    if (!alive && !this.dirty) return;
+    this.dirty = alive;
+    this.points.geometry.getAttribute('position').needsUpdate = true;
+    this.points.geometry.getAttribute('color').needsUpdate = true;
+    this.lines.geometry.getAttribute('position').needsUpdate = true;
+    this.lines.geometry.getAttribute('color').needsUpdate = true;
   }
 }
 
@@ -177,14 +226,8 @@ export class Effects {
 
   spawnSparks(x: number, z: number, police: boolean, bigImpact: boolean): void {
     const f = this.cfg.feedback;
-    if (police) {
-      this.policeSparks.spawn(x, z, f.policeSparkCount, 1.3, (i) => {
-        const pick = i % 3;
-        return pick === 0 ? [1, 0.15, 0.15] : pick === 1 ? [0.2, 0.4, 1] : [1, 1, 1];
-      });
-    } else {
-      this.sparks.spawn(x, z, f.sparkCount, 1, () => [1, 0.72 + Math.random() * 0.22, 0.22 + Math.random() * 0.3]);
-    }
+    if (police) this.policeSparks.spawn(x, z, f.policeSparkCount, 1.3, policeColor);
+    else this.sparks.spawn(x, z, f.sparkCount, 1, sparkColor);
 
     const glow = this.glows[this.nextGlow]!;
     this.nextGlow = (this.nextGlow + 1) % this.glows.length;
@@ -201,6 +244,11 @@ export class Effects {
         s.sprite.position.set(x + (Math.random() - 0.5) * 1.2, 0.6, z + (Math.random() - 0.5) * 1.2);
       }
     }
+  }
+
+  /** Small warm burst when a coffee cup is collected (reuses the spark pool). */
+  spawnCoffeeBurst(x: number, z: number): void {
+    this.sparks.spawn(x, z, COFFEE_SPARKS, 0.6, coffeeColor);
   }
 
   update(dt: number): void {

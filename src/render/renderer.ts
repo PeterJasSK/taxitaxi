@@ -8,7 +8,10 @@ import {
   PMREMGenerator,
   Scene,
   SRGBColorSpace,
+  Texture,
   WebGLRenderer,
+  type Material,
+  type Mesh,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { GameConfig, QualityTier } from '../config/gameConfig';
@@ -18,6 +21,8 @@ import { Sky } from './sky';
 export type TierName = 'desktop' | 'mobile';
 
 const SHADOW_HALF_SIZE = 60;
+/** Resize events (fullscreen, rotation, address bar) are coalesced into one setSize. */
+const RESIZE_DEBOUNCE_MS = 120;
 
 /** WebGL renderer, scene, camera, sky, lights, environment and the quality tier. */
 export class Renderer {
@@ -71,7 +76,11 @@ export class Renderer {
     this.setShadowFocus(0, 0);
 
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    let timer = 0;
+    window.addEventListener('resize', () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => this.resize(), RESIZE_DEBOUNCE_MS);
+    });
   }
 
   /** Keeps the shadow frustum centred on what the camera looks at. */
@@ -88,9 +97,23 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Builds every shader program the scene needs now, so first use never hitches. */
-  compile(): void {
+  /**
+   * Builds every shader program, uploads every texture and renders one frame (buffers, shadow
+   * map, per-material state), so nothing is first used during play. Call with the scene in its
+   * warm-up state (everything visible, culling off) behind the loading screen.
+   */
+  warmUp(): void {
     this.webgl.compile(this.scene, this.camera);
+    const textures = new Set<Texture>();
+    this.scene.traverse((o) => {
+      const mat = (o as Mesh).material as Material | Material[] | undefined;
+      if (!mat) return;
+      for (const m of Array.isArray(mat) ? mat : [mat]) {
+        for (const value of Object.values(m)) if (value instanceof Texture) textures.add(value);
+      }
+    });
+    for (const t of textures) this.webgl.initTexture(t);
+    this.render();
   }
 
   render(): void {

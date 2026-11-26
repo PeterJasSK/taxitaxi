@@ -4,11 +4,15 @@ export interface LoopHooks {
   step(dt: number): void;
   render(alpha: number, frameDt: number): void;
   onHidden(): void;
+  /** Tab visibility changed (audio suspends while hidden). */
+  onVisibility(hidden: boolean): void;
 }
 
 /** requestAnimationFrame loop with a fixed-timestep accumulator and interpolation alpha. */
 export class GameLoop {
   fps = 0;
+  /** Unclamped duration of the last frame in ms (for the debug worst-frame readout). */
+  lastFrameMs = 0;
   private readonly stepDt: number;
   private accumulator = 0;
   private last = 0;
@@ -19,6 +23,7 @@ export class GameLoop {
     this.stepDt = 1 / stepHz;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) hooks.onHidden();
+      hooks.onVisibility(document.hidden);
       this.resetAccumulator();
     });
   }
@@ -34,7 +39,8 @@ export class GameLoop {
   }
 
   private frame(now: number): void {
-    const frameDt = Math.min(Math.max(0, (now - this.last) / 1000), this.maxFrameTime);
+    this.lastFrameMs = Math.max(0, now - this.last);
+    const frameDt = Math.min(this.lastFrameMs / 1000, this.maxFrameTime);
     this.last = now;
 
     this.frames += 1;

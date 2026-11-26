@@ -4,8 +4,10 @@ import type {
   AiCarPlacement,
   AiKind,
   Building,
+  CoffeeSpot,
   LevelDefinition,
   ParkedCar,
+  Passage,
   Pose,
   RoadNode,
   RoadSegment,
@@ -169,7 +171,26 @@ function addBuilding(x0: number, x1: number, z0: number, z1: number, heading = 0
   });
 }
 
-// Blocks between grid lines; each gets four buildings split by 2 m alleys.
+// Shortcut passages: in every block one alley is widened so the taxi fits through, linking the
+// ring road to the inner road mid-block. Half get a building bridge over them (tunnel), the open
+// ones hide a delivery van. Corner-block axes are picked so no mouth opens onto a spot.
+export const PASSAGE_WIDTH = 5.5;
+/** Lamps / parked cars closer than this to a passage centreline (along the street) are left out. */
+export const PASSAGE_MOUTH_CLEAR = 5;
+const ALLEY = 2;
+const PASSAGE_BLOCKS: Record<string, { id: string; axis: 'x' | 'z'; covered: boolean }> = {
+  '1,0': { id: 'PA1', axis: 'z', covered: false },
+  '1,2': { id: 'PA2', axis: 'z', covered: true },
+  '0,1': { id: 'PA3', axis: 'x', covered: false },
+  '2,1': { id: 'PA4', axis: 'x', covered: true },
+  '0,0': { id: 'PA5', axis: 'z', covered: true },
+  '2,0': { id: 'PA6', axis: 'x', covered: false },
+  '0,2': { id: 'PA7', axis: 'x', covered: false },
+  '2,2': { id: 'PA8', axis: 'z', covered: true },
+};
+const passages: Passage[] = [];
+
+// Blocks between grid lines; each gets four buildings split by 2 m alleys (one widened to a passage).
 for (let bx = 0; bx < 3; bx++) {
   for (let bz = 0; bz < 3; bz++) {
     if (bx === 1 && bz === 1) continue; // plaza
@@ -183,11 +204,23 @@ for (let bx = 0; bx < 3; bx++) {
     const sx = bx === 0 ? -1 : 1;
     const sz = bz === 0 ? -1 : 1;
 
+    // Alley edges; a passage widens one alley symmetrically about its centre.
+    const pass = PASSAGE_BLOCKS[`${bx},${bz}`];
+    const cx = splitX + ALLEY / 2;
+    const cz = splitZ + ALLEY / 2;
+    const halfX = pass?.axis === 'z' ? PASSAGE_WIDTH / 2 : ALLEY / 2;
+    const halfZ = pass?.axis === 'x' ? PASSAGE_WIDTH / 2 : ALLEY / 2;
+    if (pass) {
+      passages.push(pass.axis === 'z'
+        ? { id: pass.id, x: cx, z: (az0 + az1) / 2, axis: 'z', width: PASSAGE_WIDTH, length: az1 - az0, covered: pass.covered }
+        : { id: pass.id, x: (ax0 + ax1) / 2, z: cz, axis: 'x', width: PASSAGE_WIDTH, length: ax1 - ax0, covered: pass.covered });
+    }
+
     const quads: [number, number, number, number][] = [
-      [ax0, splitX, az0, splitZ],
-      [splitX + 2, ax1, az0, splitZ],
-      [ax0, splitX, splitZ + 2, az1],
-      [splitX + 2, ax1, splitZ + 2, az1],
+      [ax0, cx - halfX, az0, cz - halfZ],
+      [cx + halfX, ax1, az0, cz - halfZ],
+      [ax0, cx - halfX, cz + halfZ, az1],
+      [cx + halfX, ax1, cz + halfZ, az1],
     ];
     for (const [x0, x1, z0, z1] of quads) {
       const towardCornerX = sx > 0 ? x1 === ax1 : x0 === ax0;
@@ -293,28 +326,61 @@ const spawn: Pose = onStreet('v30', -62, -1, LANE_OFFSET);
 const reservedAlongStrip = (streetId: string, side: number, along: number, gap: number): boolean =>
   SPOT_LIST.some(([s, a, sd]) => s === streetId && sd === side && Math.abs(a - along) < gap);
 
+/** Where each passage meets a street: the street id, the block's side of it, and the position along it. */
+const PASSAGE_MOUTHS: [string, 1 | -1, number][] = passages.flatMap((p): [string, 1 | -1, number][] => {
+  const along = p.axis === 'z' ? p.x : p.z;
+  const centre = p.axis === 'z' ? p.z : p.x;
+  const prefix = p.axis === 'z' ? 'h' : 'v';
+  return [
+    [`${prefix}${centre - p.length / 2 - BUILD_EDGE}`, 1, along],
+    [`${prefix}${centre + p.length / 2 + BUILD_EDGE}`, -1, along],
+  ];
+});
+
+const nearPassageMouth = (streetId: string, side: number, along: number, extra: number): boolean =>
+  PASSAGE_MOUTHS.some(([s, sd, a]) => s === streetId && sd === side && Math.abs(a - along) < PASSAGE_MOUTH_CLEAR + extra);
+
 // --- Parked cars -----------------------------------------------------------------
 
+/** Roughly every other inner parking bay is taken (the bay next to each junction stays free). */
+const PARKED_PATTERN = [1, 3, 5, 7, 9];
+const PARKED_PATTERN_PERIOD = 11;
+const PARKING_BAY = 6;
 const parkedCars: ParkedCar[] = [];
 {
+  const add = (x: number, z: number, heading: number, body?: 'van'): void => {
+    parkedCars.push({
+      id: `P${String(parkedCars.length + 1).padStart(2, '0')}`,
+      x,
+      z,
+      heading,
+      color: CAR_COLORS[(parkedCars.length * 7) % CAR_COLORS.length]!,
+      ...(body ? { body } : {}),
+    });
+  };
   let k = 0;
   for (const street of streets) {
     for (const [s0, s1] of street.stretches) {
+      const bays = Math.floor((s1 - s0) / PARKING_BAY);
       for (const side of [-1, 1] as const) {
-        for (const along of [(s0 + s1) / 2 - 7, (s0 + s1) / 2 + 7]) {
-          const pick = k++ % 4 === 1;
-          if (!pick || reservedAlongStrip(street.id, side, along, 6.5)) continue;
+        for (let bay = 1; bay < bays - 1; bay++) {
+          const along = s0 + PARKING_BAY * (bay + 0.5);
+          const pick = PARKED_PATTERN.includes(k++ % PARKED_PATTERN_PERIOD);
+          if (!pick || reservedAlongStrip(street.id, side, along, 6.5) || nearPassageMouth(street.id, side, along, 2.2)) continue;
           const p = onStreet(street.id, along, side, PARKING_OFFSET);
-          parkedCars.push({
-            id: `P${String(parkedCars.length + 1).padStart(2, '0')}`,
-            x: p.x,
-            z: p.z,
-            heading: p.heading,
-            color: CAR_COLORS[(parkedCars.length * 7) % CAR_COLORS.length]!,
-          });
+          add(p.x, p.z, p.heading);
         }
       }
     }
+  }
+
+  // A delivery van against one wall of each open passage: squeeze past or lose time.
+  const vanHalfWidth = gameConfig.vehicles.parked.width / 2;
+  for (const p of passages.filter((ps) => !ps.covered)) {
+    const wallOffset = -p.width / 2 + vanHalfWidth + 0.1;
+    const along = p.length / 4;
+    if (p.axis === 'z') add(p.x + wallOffset, p.z - along, 0, 'van');
+    else add(p.x + along, p.z + wallOffset, Math.PI / 2, 'van');
   }
 }
 
@@ -333,7 +399,7 @@ for (const street of streets) {
   for (const [s0, s1] of street.stretches) {
     for (const side of [-1, 1] as const) {
       for (let along = s0 + 4; along <= s1 - 4; along += 16) {
-        if (reservedAlongStrip(street.id, side, along, 3)) continue;
+        if (reservedAlongStrip(street.id, side, along, 3) || nearPassageMouth(street.id, side, along, 0)) continue;
         const p = onStreet(street.id, along, side, LAMP_OFFSET);
         obstacles.push({ id: `lamp-${street.id}-${side}-${along}`, kind: 'lamp', x: p.x, z: p.z, ...lamp, heading: 0 });
       }
@@ -391,6 +457,28 @@ const aiCars: AiCarPlacement[] = AI_LIST.map(([routeId, kind, fraction], i) => (
   color: kind === 'police' ? '#ffffff' : CAR_COLORS[i % CAR_COLORS.length]!,
 }));
 
+// --- Coffee spots ---------------------------------------------------------------------------
+// Risky places on purpose: inside the passages (past the van), in the middle of the signalled
+// crossings, on the plaza rim between the planters and the kerb, and on the apex of two ring curves.
+
+const coffeeSpots: CoffeeSpot[] = [];
+{
+  const add = (x: number, z: number): void => {
+    coffeeSpots.push({ id: `C${String(coffeeSpots.length + 1).padStart(2, '0')}`, x, z });
+  };
+  for (const p of passages) {
+    const along = p.covered ? 0 : p.length / 4;
+    if (p.axis === 'z') add(p.x, p.z + along);
+    else add(p.x - along, p.z);
+  }
+  for (const n of nodes.filter((nd) => nd.signalled)) add(n.x, n.z);
+  const rim = (GRID[2] - GRID[1]) / 2 - BUILD_EDGE - 2;
+  for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const) add(sx * rim, sz * rim);
+  const apex = CORNER_PIVOT + CORNER_RADIUS * Math.SQRT1_2;
+  add(apex, -apex);
+  add(-apex, apex);
+}
+
 // --- Export -----------------------------------------------------------------------------
 
 export const cityLevel: LevelDefinition = {
@@ -406,4 +494,6 @@ export const cityLevel: LevelDefinition = {
   routes,
   aiCars,
   spots,
+  passages,
+  coffeeSpots,
 };

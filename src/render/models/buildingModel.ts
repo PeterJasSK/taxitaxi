@@ -3,7 +3,7 @@ import type { GameConfig, QualityTier } from '../../config/gameConfig';
 import { seededRandom } from '../../level/cityDecor';
 import type { Building, BuildingDecor, BuildingSide, BuildingStyle } from '../../level/types';
 import { MeshBuilder, rgb, shade, type Rgb } from './geometryKit';
-import { AWNING_STRIPE, AWNINGS, ROOF, SHOP_DOOR, SIGN_BOARD, STYLES } from './palette';
+import { AWNING_STRIPE, AWNINGS, ROOF, SHOP_DOOR, SIGN_BOARD, STYLES, TUNNEL } from './palette';
 import { SHOP_LABELS, signUv } from './signAtlas';
 
 // Procedural building fitted exactly to its footprint (origin at ground, centred, +z = local
@@ -76,7 +76,14 @@ interface Ctx {
   storeys: number;
 }
 
-export function buildBuilding(def: Building, decor: BuildingDecor, cfg: GameConfig, tier: QualityTier): BuildingGeometry {
+/** Window rows of a bridge start this far above its underside. */
+const BRIDGE_SILL = 0.4;
+
+/**
+ * `elevated` builds a tunnel bridge: the box sits on its own underside (placed at the tunnel
+ * clearance by the caller), so there is no shopfront; it gets a dark soffit with a lit strip.
+ */
+export function buildBuilding(def: Building, decor: BuildingDecor, cfg: GameConfig, tier: QualityTier, elevated = false): BuildingGeometry {
   const rnd = seededRandom(decor.seed);
   const pal = STYLES[decor.style];
   const shape = SHAPES[decor.style];
@@ -92,7 +99,7 @@ export function buildBuilding(def: Building, decor: BuildingDecor, cfg: GameConf
     frame: rgb(pal.frame),
     glassTint: rgb(pick(pal.glass, rnd)),
     high: tier.detail === 'high',
-    gf: cfg.visuals.groundFloorHeight,
+    gf: elevated ? BRIDGE_SILL : cfg.visuals.groundFloorHeight,
     sh: cfg.visuals.storeyHeight,
     storeys: decor.storeys,
   };
@@ -102,6 +109,7 @@ export function buildBuilding(def: Building, decor: BuildingDecor, cfg: GameConf
   const h = def.height;
 
   body.box(0, 0, 0, w, h, d, ctx.wall, { topColor: rgb(roofHex) });
+  if (elevated) soffit(body, w, d);
 
   let hotelSign = decor.style === 'hotel';
   for (const side of SIDES) {
@@ -110,7 +118,7 @@ export function buildBuilding(def: Building, decor: BuildingDecor, cfg: GameConf
     body.push(m);
     glass.push(m);
     upperFacade(ctx, length, street);
-    if (street) {
+    if (street && !elevated) {
       groundFloor(ctx, length, hotelSign);
       if (hotelSign) rooftopSign(ctx, length, h, side === '+z' || side === '-z' ? d : w);
       hotelSign = false;
@@ -120,8 +128,15 @@ export function buildBuilding(def: Building, decor: BuildingDecor, cfg: GameConf
   }
 
   roof(ctx, w, d, h, cfg.visuals.roofPropDensity);
-  if (tier.blobShadows) body.darkenBelow(1, 0.72);
+  if (tier.blobShadows && !elevated) body.darkenBelow(1, 0.72);
   return { body, glass };
+}
+
+/** Underside of a bridge: dark ceiling with a lit strip down the middle of the passage. */
+function soffit(body: MeshBuilder, w: number, d: number): void {
+  body.box(0, -0.25, 0, w, 0.25, d, rgb(TUNNEL.soffit), { bottom: true, top: false });
+  const alongX = w > d;
+  body.box(0, -0.27, 0, alongX ? w - 1 : 0.35, 0.02, alongX ? 0.35 : d - 1, rgb(TUNNEL.light), { bottom: true, top: false, sides: false });
 }
 
 // --- Facades -----------------------------------------------------------------------

@@ -101,6 +101,13 @@ export const FURNITURE = {
 export const LENS_COLORS = { red: '#ff3b2f', amber: '#ffb21a', green: '#3dff7a' } as const;
 
 export const VEHICLE = {
+  /** Open taxi cockpit. */
+  interior: '#2f2623',
+  seat: '#8c2f22',
+  seatDark: '#6e241b',
+  rollBar: '#2a2c30',
+  steering: '#1d1e20',
+  cap: '#f5c400',
   tyre: '#1c1d1f',
   hub: '#b9bec3',
   trim: '#2a2c30',
@@ -131,6 +138,8 @@ export const PEOPLE = {
   trousers: ['#2c3e50', '#34495e', '#5d4037', '#1f2a44', '#7f8c8d', '#3b3b3b'],
   shoes: ['#1b1b1b', '#5a3a22', '#f0f0f0'],
   bag: ['#7a4a2a', '#2b2b2b', '#a83232', '#3a5f8a'],
+  driverShirt: '#f4f4ef',
+  driverTrousers: '#2b2b2b',
 };
 
 export const BACKDROP = ['#9aa7b4', '#a7b2bd', '#8e9cab', '#b2bac3', '#95a3ae'];
@@ -139,3 +148,8 @@ export const BACKDROP_ROOF = '#7c8792';
 export const SKY = { top: '#4f8fd6', horizon: '#cfe3f2', bottom: '#d9e4ea' };
 
 export const MARKER = { pickup: '#36d66b', dropoff: '#ff8a1f' };
+
+export const COFFEE = { cup: '#f7f3ea', sleeve: '#9a5b2e', lid: '#4a2c1c', ring: '#ffb347', steam: '#ffffff', trail: '#ff9a2e' };
+
+/** Bridge underside and the lit strip along a tunnel ceiling; floor paving inside passages. */
+export const TUNNEL = { soffit: '#3b3d42', light: '#fff1c2', floor: '#a59c8e', floorLine: '#8c8477' };

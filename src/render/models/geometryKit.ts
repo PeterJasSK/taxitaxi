@@ -333,3 +333,39 @@ export class MeshBuilder {
     return g;
   }
 }
+
+/**
+ * Splits a non-indexed geometry into up to four pieces by triangle centroid quadrant (x / z
+ * sign), so frustum and shadow culling can skip the parts of a city-wide batch that are off
+ * screen. Empty quadrants are dropped.
+ */
+export function splitByQuadrant(g: BufferGeometry): BufferGeometry[] {
+  const names = Object.keys(g.attributes);
+  const pos = g.getAttribute('position');
+  const triCount = pos.count / 3;
+  const buckets: number[][] = [[], [], [], []];
+  for (let t = 0; t < triCount; t++) {
+    const i = t * 3;
+    const cx = pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2);
+    const cz = pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2);
+    buckets[(cx >= 0 ? 1 : 0) + (cz >= 0 ? 2 : 0)]!.push(t);
+  }
+  const out: BufferGeometry[] = [];
+  for (const tris of buckets) {
+    if (tris.length === 0) continue;
+    const piece = new BufferGeometry();
+    for (const name of names) {
+      const src = g.getAttribute(name);
+      const size = src.itemSize;
+      const arr = new Float32Array(tris.length * 3 * size);
+      const data = src.array as Float32Array;
+      tris.forEach((t, k) => arr.set(data.subarray(t * 3 * size, (t + 1) * 3 * size), k * 3 * size));
+      piece.setAttribute(name, new Float32BufferAttribute(arr, size));
+    }
+    piece.computeBoundingSphere();
+    piece.computeBoundingBox();
+    out.push(piece);
+  }
+  g.dispose();
+  return out;
+}

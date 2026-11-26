@@ -11,6 +11,8 @@ export class CameraRig {
   yaw = 0;
   private readonly position = new Vector3();
   private readonly lookAt = new Vector3();
+  private readonly goalPosition = new Vector3();
+  private readonly goalLookAt = new Vector3();
   private orbitAngle = 0;
   private shakeAmplitude = 0;
   private shakeDuration = 0;
@@ -43,12 +45,10 @@ export class CameraRig {
       this.yaw = this.orbitAngle + Math.PI;
     } else {
       this.yaw += wrapAngle(taxi.heading - this.yaw) * (1 - Math.exp(-c.yawSmoothing * dt));
-      const pos = new Vector3();
-      const look = new Vector3();
-      this.chaseTarget(taxi, pos, look);
+      this.chaseTarget(taxi, this.goalPosition, this.goalLookAt);
       const k = 1 - Math.exp(-c.positionSmoothing * dt);
-      this.position.lerp(pos, k);
-      this.lookAt.lerp(look, k);
+      this.position.lerp(this.goalPosition, k);
+      this.lookAt.lerp(this.goalLookAt, k);
     }
 
     this.camera.position.copy(this.position);

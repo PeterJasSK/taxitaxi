@@ -49,7 +49,7 @@ export class VehicleAnimator {
       s.sinceSpeedChange = 0;
     }
     s.brakeHold = Math.max(0, s.brakeHold - dt);
-    visual.setLights(s.brakeHold > 0 || v.ai?.state === 'stoppedAtRed', v.speed < REVERSE_SPEED);
+    visual.setLights(s.brakeHold > 0 || (v.ai !== undefined && v.ai.state !== 'driving'), v.speed < REVERSE_SPEED);
 
     if (v.kind === 'police') {
       const phase = Math.floor((time + s.policePhase) * vis.policeLightHz * 2) % 2;

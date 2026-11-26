@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { GameConfig, QualityTier } from '../../config/gameConfig';
 import type { CityDecor, LevelDefinition, Vec2 } from '../../level/types';
 import { MeshBuilder, rgb, shade } from './geometryKit';
-import { GROUND } from './palette';
+import { GROUND, TUNNEL } from './palette';
 
 // Street surface: asphalt at y = 0, raised sidewalks with kerbs, road paint, plaza paving and,
 // on tiers without a shadow map, soft dark strips at building feet. One merged geometry.
@@ -12,6 +12,8 @@ const KERB_STRIP = 0.25;
 const AO_WIDTH = 1.4;
 const ARC_SEGMENTS = 24;
 const PLAZA_GRID = 3;
+/** Cobble-line spacing on passage floors. */
+const PASSAGE_GRID = 1.5;
 /** Contour edges on the far outer ground square get no kerb. */
 const OUTER_EDGE = 399;
 
@@ -45,6 +47,19 @@ export function buildGround(level: LevelDefinition, decor: CityDecor, cfg: GameC
   for (let o = -p.width / 2; o <= p.width / 2 + 1e-6; o += PLAZA_GRID) {
     b.flatRect(p.x + o, p.z, 0.08, p.depth, 0, sh + 0.02, line);
     b.flatRect(p.x, p.z + o, p.width, 0.08, 0, sh + 0.02, line);
+  }
+
+  // Passage floors: darker alley paving with cross joints, on top of the block's sidewalk slab.
+  const floor = rgb(TUNNEL.floor);
+  const joint = rgb(TUNNEL.floorLine);
+  for (const f of decor.passageFloors) {
+    b.flatRect(f.x, f.z, f.width, f.depth, f.heading, sh + 0.012, floor);
+    const alongX = f.width > f.depth;
+    const length = alongX ? f.width : f.depth;
+    for (let o = -length / 2 + PASSAGE_GRID; o < length / 2; o += PASSAGE_GRID) {
+      if (alongX) b.flatRect(f.x + o, f.z, 0.06, f.depth, 0, sh + 0.02, joint);
+      else b.flatRect(f.x, f.z + o, f.width, 0.06, 0, sh + 0.02, joint);
+    }
   }
 
   const marking = rgb(GROUND.marking);

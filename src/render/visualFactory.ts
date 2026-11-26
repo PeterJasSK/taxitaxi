@@ -12,14 +12,15 @@ import type { Building, BuildingDecor, CityDecor, LevelDefinition, LightAxis } f
 import type { LightColor } from '../sim/trafficLights';
 import { buildBackdrop } from './models/backdrop';
 import { buildBuilding } from './models/buildingModel';
-import { MeshBuilder, rgb } from './models/geometryKit';
+import { buildCoffeeCup } from './models/coffeeModel';
+import { MeshBuilder, rgb, splitByQuadrant } from './models/geometryKit';
 import { buildGround } from './models/groundModel';
 import { buildDestinationMarker, buildPickupMarker } from './models/markerModels';
 import { fadeClone, materials, paint, unlitMaterial } from './models/materials';
 import { LENS_COLORS, MARKER, VEHICLE } from './models/palette';
 import { buildPassenger } from './models/passengerModel';
-import { buildStreetFurniture, lensKey } from './models/streetFurniture';
-import { bodyTypeFor, buildVehicle, type BodyType, type VehicleModelKind, type VehicleParts } from './models/vehicleModels';
+import { buildStreetFurniture } from './models/streetFurniture';
+import { bodyTypeFor, buildVehicle, VAN_HEIGHT, type BodyType, type VehicleModelKind, type VehicleParts } from './models/vehicleModels';
 
 // RenderBinding: the single place that turns an entity into a visual. F2 builds procedural
 // models (src/render/models/) at the entity's exact hitbox / footprint size and hands back
@@ -63,6 +64,12 @@ export interface MarkerVisual {
   update(time: number): void;
 }
 
+export interface CoffeeVisual {
+  root: Object3D;
+  /** Spins / bobs the cup; `phase` staggers cups so they do not move in lockstep. */
+  update(time: number, phase: number): void;
+}
+
 function mesh(geometry: BufferGeometry, material: Material, shadows = true): Mesh {
   const m = new Mesh(geometry, material);
   m.castShadow = shadows;
@@ -88,8 +95,10 @@ export function createCityStatic(level: LevelDefinition, decor: CityDecor, cfg: 
   buildStreetFurniture(level, decor, tier, { body, glass, lenses });
 
   const pc = cfg.vehicles.parked;
+  const vanDims = { ...pc, height: VAN_HEIGHT };
   for (const car of level.parkedCars) {
-    const parts = vehicleParts('civilian', bodyTypeFor(car.id), pc, cfg, tier);
+    const van = car.body === 'van';
+    const parts = vehicleParts('civilian', van ? 'van' : bodyTypeFor(car.id), van ? vanDims : pc, cfg, tier);
     for (const b of [body, glass, paintBatch]) b.pushAt(car.x, 0, car.z, car.heading);
     paintBatch.append(parts.paint, rgb(car.color));
     body.append(parts.detail);
@@ -103,16 +112,26 @@ export function createCityStatic(level: LevelDefinition, decor: CityDecor, cfg: 
     for (const b of [body, glass, paintBatch]) b.pop();
   }
 
-  root.add(mesh(body.build(), m.body), mesh(glass.build(), m.glass), mesh(paintBatch.build(), m.paintBase));
+  // The city-wide batches are split into quadrants so off-screen parts are culled (camera + shadow map).
+  for (const [builder, material] of [[body, m.body], [glass, m.glass], [paintBatch, m.paintBase]] as const) {
+    for (const piece of splitByQuadrant(builder.build())) root.add(mesh(piece, material));
+  }
   const backdrop = mesh(buildBackdrop(level.bounds).build(), m.body, false);
   root.add(backdrop);
 
-  const lensMeshes = new Map<string, Mesh>();
+  // Lit lenses per light -> axis -> colour, looked up without building strings every frame.
+  type LensSet = Partial<Record<LightColor, Mesh>> & { shown?: LightColor };
+  const lensSets = new Map<string, Record<LightAxis, LensSet>>();
   for (const [key, builder] of lenses) {
-    const color = key.split(':')[2] as LightColor;
+    const [lightId, axis, color] = key.split(':') as [string, LightAxis, LightColor];
     const lens = new Mesh(builder.build(), unlitMaterial(LENS_COLORS[color]));
     lens.visible = false;
-    lensMeshes.set(key, lens);
+    let sets = lensSets.get(lightId);
+    if (!sets) {
+      sets = { ns: {}, ew: {} };
+      lensSets.set(lightId, sets);
+    }
+    sets[axis][color] = lens;
     root.add(lens);
   }
 
@@ -121,10 +140,12 @@ export function createCityStatic(level: LevelDefinition, decor: CityDecor, cfg: 
     lights: {
       root,
       setState(lightId, axis, color) {
-        for (const c of ['red', 'amber', 'green'] as const) {
-          const lens = lensMeshes.get(lensKey(lightId, axis, c));
-          if (lens) lens.visible = c === color;
-        }
+        const set = lensSets.get(lightId)?.[axis];
+        if (!set || set.shown === color) return;
+        if (set.shown) set[set.shown]!.visible = false;
+        const lens = set[color];
+        if (lens) lens.visible = true;
+        set.shown = color;
       },
     },
   };
@@ -132,14 +153,16 @@ export function createCityStatic(level: LevelDefinition, decor: CityDecor, cfg: 
 
 // --- Buildings -----------------------------------------------------------------------------
 
-export function createBuildingVisual(def: Building, decor: BuildingDecor, cfg: GameConfig, tier: QualityTier): BuildingVisual {
+/** `yMin` > 0 builds a tunnel bridge: `def.height` is its top, its underside sits at `yMin`. */
+export function createBuildingVisual(def: Building, decor: BuildingDecor, cfg: GameConfig, tier: QualityTier, yMin = 0): BuildingVisual {
   const m = materials();
-  const g = buildBuilding(def, decor, cfg, tier);
+  const elevated = yMin > 0;
+  const g = buildBuilding(elevated ? { ...def, height: def.height - yMin } : def, decor, cfg, tier, elevated);
   const body = mesh(g.body.build(), m.body);
   const glass = mesh(g.glass.build(), m.glass);
   const root = new Group();
   root.add(body, glass);
-  root.position.set(def.x, 0, def.z);
+  root.position.set(def.x, yMin, def.z);
   root.rotation.y = def.heading;
   // Per-building transparent variants, swapped in only while the building fades.
   const fadeBody = fadeClone(m.body);
@@ -264,8 +287,8 @@ export function createVehicleVisual(kind: VehicleModelKind, id: string, color: s
 
 // --- Passengers ------------------------------------------------------------------------------
 
-export function createPassengerVisual(id: string): PassengerVisual {
-  const parts = buildPassenger(id);
+export function createPassengerVisual(id: string, driver = false): PassengerVisual {
+  const parts = buildPassenger(id, driver);
   const material = materials().body.clone();
   material.transparent = true;
   const bodyGeo = parts.body.build();
@@ -308,4 +331,21 @@ export function createPickupMarker(cfg: GameConfig): MarkerVisual {
 
 export function createDestinationMarker(cfg: GameConfig): MarkerVisual {
   return buildDestinationMarker(cfg.rides.triggerRadius, MARKER.dropoff, cfg.visuals.beaconHeight, cfg.visuals.markerPulseHz);
+}
+
+// --- Coffee ----------------------------------------------------------------------------------------
+
+const COFFEE_BOB = 0.12;
+
+export function createCoffeeVisual(cfg: GameConfig): CoffeeVisual {
+  const { root, cup } = buildCoffeeCup();
+  const baseY = cup.position.y;
+  const spin = cfg.visuals.coffeeSpinHz * Math.PI * 2;
+  return {
+    root,
+    update(time, phase) {
+      cup.rotation.y = time * spin + phase;
+      cup.position.y = baseY + COFFEE_BOB * Math.sin(time * 2.4 + phase);
+    },
+  };
 }

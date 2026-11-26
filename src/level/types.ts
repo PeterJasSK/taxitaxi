@@ -65,6 +65,30 @@ export interface ParkedCar {
   z: number;
   heading: number;
   color: string;
+  /** Render hint only (hitbox unchanged): a delivery van instead of the seeded car body. */
+  body?: 'van';
+}
+
+/** Shortcut through a city block, between the walls of its buildings (no collider of its own). */
+export interface Passage {
+  id: string;
+  /** Centre of the passage. */
+  x: number;
+  z: number;
+  /** Direction of travel: 'x' = runs along the x axis. */
+  axis: 'x' | 'z';
+  width: number;
+  /** Building-face to building-face, along `axis`. */
+  length: number;
+  /** A building bridge spans the middle of the passage (render only). */
+  covered: boolean;
+}
+
+/** Point where a coffee cup can appear. */
+export interface CoffeeSpot {
+  id: string;
+  x: number;
+  z: number;
 }
 
 export type LightAxis = 'ns' | 'ew';
@@ -146,6 +170,8 @@ export interface LevelDefinition {
   routes: Route[];
   aiCars: AiCarPlacement[];
   spots: Spot[];
+  passages: Passage[];
+  coffeeSpots: CoffeeSpot[];
 }
 
 // --- Render-only decor (derived from the level; never read by the simulation) -------------
@@ -198,4 +224,17 @@ export interface CityDecor {
   /** Street lamps: `heading` points the arm over the road. */
   lamps: { id: string; x: number; z: number; heading: number }[];
   planters: Record<string, PlanterKind>;
+  /** Building bridges over covered passages: a box from `yMin` to `def.height`, no collider. */
+  tunnels: TunnelDecor[];
+  /** Alley paving on the floor of every passage. */
+  passageFloors: FlatStrip[];
+}
+
+export interface TunnelDecor {
+  passageId: string;
+  /** Footprint (x, z, width, depth, heading) and top (`height`) of the bridge, as a Building. */
+  def: Building;
+  yMin: number;
+  /** Style / seed shared with the buildings either side; street sides = the two open faces. */
+  decor: BuildingDecor;
 }

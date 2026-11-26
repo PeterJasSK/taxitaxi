@@ -33,10 +33,15 @@ export class Touch {
   }
 
   get left(): boolean {
-    return [...this.pointers.values()].includes('left');
+    return this.has('left');
   }
 
   get right(): boolean {
-    return [...this.pointers.values()].includes('right');
+    return this.has('right');
+  }
+
+  private has(side: 'left' | 'right'): boolean {
+    for (const s of this.pointers.values()) if (s === side) return true;
+    return false;
   }
 }
