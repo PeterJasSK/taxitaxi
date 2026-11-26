@@ -17,30 +17,45 @@
 
       <div id="hud" class="hidden">
         <div id="hud-stats">
-          <div id="hud-time">Time: 30.0</div>
-          <div id="hud-score">Score: 0</div>
-          <div id="hud-passenger" class="hidden">PASSENGER ON BOARD</div>
+          <div class="hud-panel">
+            <div id="hud-time" class="hud-stat"><span class="hud-label">Time</span><span class="hud-value">30.0</span></div>
+            <div id="hud-score" class="hud-stat"><span class="hud-label">Score</span><span class="hud-value">0</span></div>
+          </div>
+          <div id="hud-passenger" class="hidden">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="3.5" /><path d="M5 21c0-4.4 3.1-8 7-8s7 3.6 7 8z" /></svg>
+            Passenger on board
+          </div>
         </div>
         <div id="compass" class="pickup"><div id="compass-arrow"></div></div>
-        <button id="pause-button" type="button" aria-label="Pause">II</button>
+        <button id="pause-button" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+        </button>
       </div>
 
       <div id="menu-start" class="screen">
-        <h1>TaxiTaxi</h1>
+        <div class="logo">
+          <span class="checker"></span>
+          <h1>TaxiTaxi</h1>
+          <span class="checker"></span>
+        </div>
         <button id="start-button" type="button">Start</button>
       </div>
 
       <div id="menu-pause" class="screen hidden">
-        <h2>PAUSED</h2>
-        <button id="resume-button" type="button">Resume</button>
-        <button id="pause-restart-button" type="button">Restart</button>
+        <div class="panel">
+          <h2>PAUSED</h2>
+          <button id="resume-button" type="button">Resume</button>
+          <button id="pause-restart-button" type="button" class="secondary">Restart</button>
+        </div>
       </div>
 
       <div id="menu-gameover" class="screen hidden">
-        <h2 class="gameover-title">GAME OVER</h2>
-        <p id="gameover-score">Score: 0</p>
-        <p id="gameover-best">Best: 0</p>
-        <button id="restart-button" type="button">Restart</button>
+        <div class="panel">
+          <h2 class="gameover-title">GAME OVER</h2>
+          <p id="gameover-score">Score: 0</p>
+          <p id="gameover-best">Best: 0</p>
+          <button id="restart-button" type="button">Restart</button>
+        </div>
       </div>
 
       <div id="rotate-overlay" class="hidden">
@@ -50,6 +65,15 @@
       </div>
 
       <pre id="debug-panel" class="hidden"></pre>
+
+      <div id="loading">
+        <div class="logo">
+          <span class="checker"></span>
+          <h1>TaxiTaxi</h1>
+          <span class="checker"></span>
+        </div>
+        <p>Loading city…</p>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

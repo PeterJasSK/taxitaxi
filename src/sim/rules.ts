@@ -8,9 +8,12 @@ export function bonusForRide(n: number, rules: Rules): number {
   return Math.max(rules.bonusMin, rules.bonusStart * rules.bonusDecay ** (n - 1));
 }
 
-/** Adds time, never exceeding the cap. */
+/**
+ * Adds time, never exceeding the cap. The start time may sit above the cap (head start):
+ * a bonus then never lowers the time.
+ */
 export function addTime(timeLeft: number, amount: number, rules: Rules): number {
-  return Math.min(rules.maxTime, timeLeft + amount);
+  return Math.max(timeLeft, Math.min(rules.maxTime, timeLeft + amount));
 }
 
 /** Seconds lost for hitting a collider kind; null = no penalty (solid only). */

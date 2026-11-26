@@ -21,6 +21,11 @@ export class Menus {
     byId('restart-button').addEventListener('click', callbacks.onRestart);
   }
 
+  /** Removes the startup "Loading city…" screen once the scene is built and compiled. */
+  hideLoading(): void {
+    byId('loading').classList.add('hidden');
+  }
+
   show(phase: GamePhase, session: GameSession): void {
     this.start.classList.toggle('hidden', phase !== 'menu');
     this.pause.classList.toggle('hidden', phase !== 'paused');

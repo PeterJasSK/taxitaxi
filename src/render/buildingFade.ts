@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, type Vector3 } from 'three';
+import type { Vector3 } from 'three';
 import type { GameConfig } from '../config/gameConfig';
 import type { Building } from '../level/types';
 import type { BuildingEntry } from './sceneView';
@@ -52,14 +52,7 @@ export class BuildingFade {
       const next = current < goal ? Math.min(goal, current + step) : Math.max(goal, current - step);
       if (next === current) return;
       this.opacity[i] = next;
-      const mat = e.mesh.material as MeshStandardMaterial;
-      const transparent = next < 0.999;
-      if (mat.transparent !== transparent) {
-        mat.transparent = transparent;
-        mat.depthWrite = !transparent;
-        mat.needsUpdate = true;
-      }
-      mat.opacity = next;
+      e.visual.setOpacity(next);
     });
   }
 }

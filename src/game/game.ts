@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { gameConfig } from '../config/gameConfig';
 import { InputManager } from '../input/inputManager';
+import { cityDecor } from '../level/cityDecor';
 import { cityLevel } from '../level/cityLevel';
 import { BuildingFade } from '../render/buildingFade';
 import { CameraRig } from '../render/cameraRig';
@@ -52,7 +53,7 @@ export class Game {
     const cfg = this.cfg;
     this.world = new World(cityLevel, cfg, loadBestScore(cfg.storage.bestScoreKey));
     this.renderer = new Renderer(document.getElementById('canvas-host')!, cfg);
-    this.view = new SceneView(this.renderer.scene, this.world, cfg);
+    this.view = new SceneView(this.renderer.scene, this.world, cfg, this.renderer.tier, cityDecor);
     this.rig = new CameraRig(this.renderer.camera, cfg);
     this.fade = new BuildingFade(this.view.buildings, cfg);
     this.effects = new Effects(this.renderer.scene, cfg);
@@ -72,6 +73,12 @@ export class Game {
     });
 
     this.setDebug(new URLSearchParams(window.location.search).has('debug'));
+
+    // Build every shader program now (incl. hidden / lazily used variants), then reveal the game.
+    const restore = this.view.prepareWarmUp();
+    this.renderer.compile();
+    restore();
+    this.menus.hideLoading();
 
     this.loop = new GameLoop(cfg.sim.stepHz, cfg.sim.maxFrameTime, {
       simulating: () => this.world.session.phase !== 'paused',
@@ -135,7 +142,7 @@ export class Game {
       switch (e.type) {
         case 'contact': {
           const police = e.otherKind === 'police';
-          if (e.otherKind !== 'static' || e.impactSpeed >= f.sparkMinImpactSpeed) this.effects.spawnSparks(e.x, e.z, police);
+          if (e.otherKind !== 'static' || e.impactSpeed >= f.sparkMinImpactSpeed) this.effects.spawnSparks(e.x, e.z, police, e.impactSpeed >= f.bigImpactSpeed);
           if (police) this.rig.shake(f.policeShakeAmplitude, f.policeShakeDuration);
           else if (e.impactSpeed >= f.bigImpactSpeed) this.rig.shake(f.shakeAmplitude, f.shakeDuration);
           break;
@@ -212,7 +219,8 @@ export class Game {
     const r = w.ride;
     this.debugPanel.update([
       `FPS       ${this.loop.fps.toFixed(0)}`,
-      `tier      ${this.renderer.tierName}`,
+      `tier      ${this.renderer.tierName} (${this.renderer.tier.detail} detail)`,
+      `draws     ${this.renderer.webgl.info.render.calls}   tris ${(this.renderer.webgl.info.render.triangles / 1000).toFixed(0)}k`,
       `input     ${this.input.mode}`,
       `phase     ${s.phase}`,
       `time      ${formatTime(s.timeLeft)} (${s.timeLeft.toFixed(3)})`,

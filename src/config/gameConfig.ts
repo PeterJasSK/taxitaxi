@@ -17,6 +17,34 @@ export interface QualityTier {
   dprMax: number;
   antialias: boolean;
   shadows: boolean;
+  /** Model detail: 'low' drops inset window geometry and half the rooftop props. */
+  detail: 'high' | 'low';
+  shadowMapSize: number;
+  /** Soft blob shadows under vehicles + darkened building bases (tiers without a shadow map). */
+  blobShadows: boolean;
+}
+
+/** Render-only tuning (presentation; never read by the simulation). */
+export interface VisualsConfig {
+  seed: number;
+  exposure: number;
+  envIntensity: number;
+  sunIntensity: number;
+  hemiIntensity: number;
+  fogNear: number;
+  fogFar: number;
+  sidewalkHeight: number;
+  wheelRadius: number;
+  brakeLightDecel: number;
+  brakeLightHold: number;
+  policeLightHz: number;
+  passengerWaveHz: number;
+  passengerWalkHz: number;
+  markerPulseHz: number;
+  beaconHeight: number;
+  groundFloorHeight: number;
+  storeyHeight: number;
+  roofPropDensity: number;
 }
 
 export interface GameConfig {
@@ -97,13 +125,14 @@ export interface GameConfig {
     policeShakeDuration: number;
   };
   render: { desktop: QualityTier; mobile: QualityTier };
+  visuals: VisualsConfig;
   storage: { bestScoreKey: string };
 }
 
 export const gameConfig: GameConfig = {
   sim: { stepHz: 60, maxFrameTime: 0.25 },
   rules: {
-    startTime: 30,
+    startTime: 40,
     maxTime: 30,
     bonusStart: 16,
     bonusDecay: 0.9,
@@ -185,8 +214,29 @@ export const gameConfig: GameConfig = {
     policeShakeDuration: 0.6,
   },
   render: {
-    desktop: { dprMax: 2, antialias: true, shadows: true },
-    mobile: { dprMax: 1.5, antialias: false, shadows: false },
+    desktop: { dprMax: 2, antialias: true, shadows: true, detail: 'high', shadowMapSize: 2048, blobShadows: false },
+    mobile: { dprMax: 1.5, antialias: false, shadows: false, detail: 'low', shadowMapSize: 0, blobShadows: true },
+  },
+  visuals: {
+    seed: 7,
+    exposure: 1.0,
+    envIntensity: 0.6,
+    sunIntensity: 2.4,
+    hemiIntensity: 1.0,
+    fogNear: 180,
+    fogFar: 420,
+    sidewalkHeight: 0.06,
+    wheelRadius: 0.33,
+    brakeLightDecel: 3,
+    brakeLightHold: 0.3,
+    policeLightHz: 3,
+    passengerWaveHz: 2,
+    passengerWalkHz: 3,
+    markerPulseHz: 1.2,
+    beaconHeight: 30,
+    groundFloorHeight: 4.2,
+    storeyHeight: 3.2,
+    roofPropDensity: 1.0,
   },
   storage: { bestScoreKey: 'taxitaxi.bestScore' },
 };

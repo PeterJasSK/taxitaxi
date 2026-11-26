@@ -147,3 +147,55 @@ export interface LevelDefinition {
   aiCars: AiCarPlacement[];
   spots: Spot[];
 }
+
+// --- Render-only decor (derived from the level; never read by the simulation) -------------
+
+/** Closed polygon on the ground plane; `holes` are cut out of `outer`. */
+export interface Polygon2 {
+  outer: Vec2[];
+  holes: Vec2[][];
+}
+
+/** Building side in the building's local frame (local +z = forward along `heading`). */
+export type BuildingSide = '+x' | '-x' | '+z' | '-z';
+
+export type BuildingStyle = 'shopRow' | 'office' | 'apartment' | 'brickCorner' | 'hotel';
+
+export interface BuildingDecor {
+  style: BuildingStyle;
+  /** Sides that face a road (get shopfronts and full window rows). */
+  streetSides: BuildingSide[];
+  /** Upper storeys above the ground floor. */
+  storeys: number;
+  seed: number;
+}
+
+export type PlanterKind = 'tree' | 'shrubs' | 'flowers' | 'fountain';
+
+export interface FlatStrip {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  heading: number;
+}
+
+export interface CityDecor {
+  /** Raised sidewalk / block areas (everything that is not road). */
+  sidewalks: Polygon2[];
+  /** Zebra crossing stripes. */
+  crosswalks: FlatStrip[];
+  /** Solid lines between lanes and parking strips. */
+  edgeLines: FlatStrip[];
+  /** Short lines separating parking bays. */
+  parkingTicks: FlatStrip[];
+  buildings: Record<string, BuildingDecor>;
+  /**
+   * Signal heads on the corner poles. `facing` = heading the lenses point to (toward oncoming
+   * traffic); `armHeading` / `armLength` = mast arm from the pole over the controlled lane.
+   */
+  trafficHeads: { lightId: string; axis: LightAxis; x: number; z: number; facing: number; armHeading: number; armLength: number }[];
+  /** Street lamps: `heading` points the arm over the road. */
+  lamps: { id: string; x: number; z: number; heading: number }[];
+  planters: Record<string, PlanterKind>;
+}

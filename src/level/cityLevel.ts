@@ -22,21 +22,21 @@ import type {
 // sidewalks 3 m. Perimeter buildings outside the ring close the city.
 // ---------------------------------------------------------------------------
 
-const GRID = [-90, -30, 30, 90] as const;
-const ROAD_HALF_WIDTH = 6;
-const SIDEWALK = 3;
-const LANE_OFFSET = 1.75;
-const PARKING_OFFSET = 4.75;
+export const GRID = [-90, -30, 30, 90] as const;
+export const ROAD_HALF_WIDTH = 6;
+export const SIDEWALK = 3;
+export const LANE_OFFSET = 1.75;
+export const PARKING_OFFSET = 4.75;
 const PASSENGER_OFFSET = 7.6;
-const LAMP_OFFSET = 8.6;
-const RING = 90;
-const CORNER_RADIUS = 20;
-const CORNER_PIVOT = RING - CORNER_RADIUS; // 70
-const BUILD_EDGE = ROAD_HALF_WIDTH + SIDEWALK; // building faces 9 m from a street centreline
-const PERIMETER_INNER = RING + BUILD_EDGE; // 99
+export const LAMP_OFFSET = 6.4; // at the kerb end of the sidewalk, clear of awnings and facades
+export const RING = 90;
+export const CORNER_RADIUS = 20;
+export const CORNER_PIVOT = RING - CORNER_RADIUS; // 70
+export const BUILD_EDGE = ROAD_HALF_WIDTH + SIDEWALK; // building faces 9 m from a street centreline
+export const PERIMETER_INNER = RING + BUILD_EDGE; // 99
 const PERIMETER_DEPTH = 16;
-const SIGNAL_POLE_OFFSET = 7.2;
-const STOP_LINE_DISTANCE = 8;
+export const SIGNAL_POLE_OFFSET = 7.2;
+export const STOP_LINE_DISTANCE = 8;
 
 const ROUTE_PARAMS: RouteBuildParams = {
   laneOffset: LANE_OFFSET,
@@ -211,7 +211,7 @@ for (let bx = 0; bx < 3; bx++) {
 }
 
 // Perimeter wall of buildings: east/west sides span the full depth, north/south fill between.
-const PERIMETER_OUTER = PERIMETER_INNER + PERIMETER_DEPTH;
+export const PERIMETER_OUTER = PERIMETER_INNER + PERIMETER_DEPTH;
 for (const s of [-1, 1]) {
   for (let i = 0; i < 10; i++) {
     const a = -PERIMETER_OUTER + i * (2 * PERIMETER_OUTER / 10);
@@ -243,7 +243,7 @@ for (const sx of [-1, 1]) {
 
 // --- Streets, stretches and kerbside placement --------------------------------
 
-interface Street {
+export interface Street {
   id: string;
   vertical: boolean;
   c: number;
@@ -253,7 +253,7 @@ interface Street {
 const RING_STRETCHES: [number, number][] = [[-70, -42], [-18, 18], [42, 70]];
 const INNER_STRETCHES: [number, number][] = [[-78, -42], [-18, 18], [42, 78]];
 
-const streets: Street[] = [
+export const streets: Street[] = [
   { id: 'v-90', vertical: true, c: -90, stretches: RING_STRETCHES },
   { id: 'v90', vertical: true, c: 90, stretches: RING_STRETCHES },
   { id: 'h-90', vertical: false, c: -90, stretches: RING_STRETCHES },

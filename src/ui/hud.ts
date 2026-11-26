@@ -10,8 +10,8 @@ export function formatTime(seconds: number): string {
 
 export class Hud {
   private readonly root = byId('hud');
-  private readonly time = byId('hud-time');
-  private readonly score = byId('hud-score');
+  private readonly time = byId('hud-time').querySelector<HTMLElement>('.hud-value')!;
+  private readonly score = byId('hud-score').querySelector<HTMLElement>('.hud-value')!;
   private readonly passenger = byId('hud-passenger');
   private lastText = '';
 
@@ -27,8 +27,8 @@ export class Hud {
     const text = `${formatTime(session.timeLeft)}|${session.score}|${ride.state}`;
     if (text === this.lastText) return;
     this.lastText = text;
-    this.time.textContent = `Time: ${formatTime(session.timeLeft)}`;
-    this.score.textContent = `Score: ${session.score}`;
+    this.time.textContent = formatTime(session.timeLeft);
+    this.score.textContent = String(session.score);
     this.passenger.classList.toggle('hidden', ride.state !== 'onBoard');
   }
 }
