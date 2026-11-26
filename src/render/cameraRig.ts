@@ -18,7 +18,12 @@ export class CameraRig {
   private shakeDuration = 0;
   private shakeTime = 0;
 
-  constructor(private readonly camera: PerspectiveCamera, private readonly cfg: GameConfig) {}
+  /** Chase offsets in use: the desktop defaults, or the closer phone framing. */
+  private readonly chase: { height: number; distance: number; lookAhead: number };
+
+  constructor(private readonly camera: PerspectiveCamera, private readonly cfg: GameConfig, mobile = false) {
+    this.chase = mobile ? cfg.camera.mobileChase : cfg.camera;
+  }
 
   /** Jumps straight to the chase position (on Start / Restart). */
   snap(taxi: Pose): void {
@@ -68,7 +73,7 @@ export class CameraRig {
   }
 
   private chaseTarget(taxi: Pose, pos: Vector3, look: Vector3): void {
-    const c = this.cfg.camera;
+    const c = this.chase;
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
     pos.set(taxi.x - fx * c.distance, c.height, taxi.z - fz * c.distance);

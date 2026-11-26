@@ -152,6 +152,8 @@ export interface GameConfig {
     menuShot: { centerX: number; centerZ: number; radius: number; height: number; orbitSpeed: number };
     /** Fade from black on Start / Restart; the timer is held until it ends. */
     startFadeTime: number;
+    /** Closer chase camera on phones (small landscape screens): replaces height / distance / lookAhead. */
+    mobileChase: { height: number; distance: number; lookAhead: number };
   };
   coffee: {
     activeCount: number;
@@ -260,6 +262,7 @@ export const gameConfig: GameConfig = {
     positionSmoothing: 8,
     menuShot: { centerX: 0, centerZ: 0, radius: 110, height: 70, orbitSpeed: 0.05 },
     startFadeTime: 0.35,
+    mobileChase: { height: 14, distance: 7, lookAhead: 5 },
   },
   coffee: {
     activeCount: 8,

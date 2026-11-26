@@ -715,3 +715,5 @@ Implemented 2026-11-26 on `main` (Q12).
 - **Verification.** Renders of a 3-person party waiting, seated, turning and hanging.
 
 **Playtest follow-up 5 (2026-11-26):** more coffee. There are now 8 cups out at a time instead of 4 (`coffee.activeCount`). A collected cup respawns after 8 s instead of 12 s. The minimum distance between cups is now 25 m instead of 35 m; when that cannot be met, a respawning cup goes to the free spot farthest from the taxi.
+
+**Playtest follow-up 6 (2026-11-26):** phones get a closer chase camera, set by `camera.mobileChase` = height 14 / distance 7 / look-ahead 5 (desktop stays at 22 / 10 / 4). `CameraRig` picks it when the render tier is `mobile`. In an 844 × 390 emulation the taxi is now drawn about 1.6× larger.

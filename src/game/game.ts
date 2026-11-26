@@ -74,7 +74,7 @@ export class Game {
     this.world = new World(cityLevel, cfg, loadBestScore(cfg.storage.bestScoreKey));
     this.renderer = new Renderer(document.getElementById('canvas-host')!, cfg);
     this.view = new SceneView(this.renderer.scene, this.world, cfg, this.renderer.tier, cityDecor);
-    this.rig = new CameraRig(this.renderer.camera, cfg);
+    this.rig = new CameraRig(this.renderer.camera, cfg, this.renderer.tierName === 'mobile');
     this.fade = new BuildingFade(this.view.buildings, cfg);
     this.effects = new Effects(this.renderer.scene, cfg);
     this.debugDraw = new DebugDraw(this.renderer.scene, this.world, cfg);
